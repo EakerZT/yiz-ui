@@ -1896,8 +1896,8 @@
         "name": "push",
         "type": "boolean | { distance: string | number }",
         "required": false,
-        "description": "子抽屉打开时本抽屉向内平移的距离，默认 180px，false 禁用。数字及数字字符串按 px 处理，也支持 CSS 长度。",
-        "descriptionEn": "Push this drawer inward when a child opens. Defaults to 180px; false disables it. Numbers and numeric strings use px; CSS lengths are also supported.",
+        "description": "每层嵌套抽屉的向内位移距离，按打开的最深子抽屉层数累计，默认每层 180px，false 禁用。数字及数字字符串按 px 处理，也支持 CSS 长度。",
+        "descriptionEn": "Inward push distance per nested level, multiplied by the deepest open descendant depth. Defaults to 180px per level; false disables it. Numbers and numeric strings use px; CSS lengths are also supported.",
         "default": "true"
       },
       {

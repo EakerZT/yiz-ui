@@ -545,7 +545,7 @@ const zhCN: LangMessages = {
   'demo.drawer.pushDefault': '默认位移（180px）',
   'demo.drawer.pushCustom': '自定义位移（80px）',
   'demo.drawer.pushDisabled': '禁用位移',
-  'demo.drawer.pushHint': '打开子抽屉时，父抽屉向内平移；关闭子抽屉后恢复。push 配置在父抽屉上。',
+  'demo.drawer.pushHint': '位移按打开的嵌套层数累计。默认三级打开时，一级位移 360px、二级 180px；关闭后逐层恢复。push 配置在父抽屉上。',
   'demo.drawer.openThirdLevel': '打开三级抽屉',
   'demo.drawer.thirdLevel': '三级抽屉',
   'demo.drawer.closeEventHint': '每次关闭时触发 close 事件。',
@@ -1872,7 +1872,7 @@ const enUS: LangMessages = {
   'demo.drawer.pushCustom': 'Custom push (80px)',
   'demo.drawer.pushDisabled': 'Disable push',
   'demo.drawer.pushHint':
-    'The parent moves inward when a child opens and returns when it closes. Configure push on the parent.',
+    'Push accumulates by open nesting depth. With three levels open, the default offsets are 360px and 180px. Closing restores each level. Configure push on the parent.',
   'demo.drawer.openThirdLevel': 'Open third-level drawer',
   'demo.drawer.thirdLevel': 'Third-level drawer',
   'demo.drawer.closeEventHint': 'The close event fires every time it closes.',

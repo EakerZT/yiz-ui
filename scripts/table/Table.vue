@@ -1345,7 +1345,8 @@ onUnmounted(() => {
   box-sizing: border-box;
   background: var(--yiz-color-bg-subtle);
   font-weight: 600;
-  padding: var(--yiz-space-3) var(--yiz-space-4);
+  --yiz-table-cell-padding: var(--yiz-space-3) var(--yiz-space-4);
+  padding: 0;
   border-bottom: 1px solid var(--yiz-color-border, #d9d9d9);
   white-space: nowrap;
   user-select: none;
@@ -1354,7 +1355,8 @@ onUnmounted(() => {
 
 .yiz-table-td {
   box-sizing: border-box;
-  padding: var(--yiz-space-3) var(--yiz-space-4);
+  --yiz-table-cell-padding: var(--yiz-space-3) var(--yiz-space-4);
+  padding: 0;
   border-bottom: 1px solid var(--yiz-color-border, #d9d9d9);
   background: inherit;
   word-break: break-all;
@@ -1413,7 +1415,7 @@ onUnmounted(() => {
 .yiz-table-small {
   .yiz-table-th,
   .yiz-table-td {
-    padding: 8px 12px;
+    --yiz-table-cell-padding: 8px 12px;
     font-size: var(--yiz-font-size-small);
   }
 }
@@ -1421,7 +1423,7 @@ onUnmounted(() => {
 .yiz-table-large {
   .yiz-table-th,
   .yiz-table-td {
-    padding: var(--yiz-space-4) var(--yiz-space-5);
+    --yiz-table-cell-padding: var(--yiz-space-4) var(--yiz-space-5);
     font-size: var(--yiz-font-size-large);
   }
 }
@@ -1499,6 +1501,7 @@ onUnmounted(() => {
 
 // gap column: absorbs remaining table width
 .yiz-table-gap-col {
+  --yiz-table-cell-padding: 0;
   padding: 0 !important;
   border: none !important;
   min-width: 0;
@@ -1513,9 +1516,16 @@ onUnmounted(() => {
   border-bottom: 1px solid var(--yiz-color-border, #d9d9d9) !important;
 }
 
-// 固定列只裁剪内部内容，保留外层 sticky、阴影和列宽拖拽手柄
-.yiz-table-fixed-content {
+// 内边距放在内容容器内，使固定列按整列（边框以内）裁剪，而不是按扣除内边距后的内容区裁剪
+.yiz-table-cell-content {
+  box-sizing: border-box;
   min-width: 0;
+  padding: var(--yiz-table-cell-padding);
+}
+
+// 外层保留 sticky、阴影和列宽拖拽手柄
+.yiz-table-fixed-content {
+  width: 100%;
   max-width: 100%;
   overflow: hidden;
 }

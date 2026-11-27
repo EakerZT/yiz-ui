@@ -70,8 +70,8 @@ const props = withDefaults(
     width?: string
     height?: string
     /**
-     * 子抽屉打开时本抽屉向内平移的距离，默认 180px，false 禁用。数字及数字字符串按 px 处理，也支持 CSS 长度。
-     * @en Push this drawer inward when a child opens. Defaults to 180px; false disables it. Numbers and numeric strings use px; CSS lengths are also supported.
+     * 每层嵌套抽屉的向内位移距离，按打开的最深子抽屉层数累计，默认每层 180px，false 禁用。数字及数字字符串按 px 处理，也支持 CSS 长度。
+     * @en Inward push distance per nested level, multiplied by the deepest open descendant depth. Defaults to 180px per level; false disables it. Numbers and numeric strings use px; CSS lengths are also supported.
      */
     push?: boolean | { distance: string | number }
     closable?: boolean
@@ -120,22 +120,26 @@ const emit = defineEmits<{
 const visible = defineModel<boolean>('show', { default: false })
 
 interface DrawerContext {
-  setChildOpen: (id: symbol, open: boolean) => void
+  setChildDepth: (id: symbol, depth: number) => void
 }
 
 const parentDrawer = inject<DrawerContext | null>('yizDrawer', null)
 const drawerId = Symbol('yizDrawer')
-const openChildren = ref(new Set<symbol>())
+const openChildren = ref(new Map<symbol, number>())
+// 同级分支取最深层数，避免多个子抽屉重复叠加位移。
+const childDepth = computed(() => Math.max(0, ...openChildren.value.values()))
 
 provide<DrawerContext>('yizDrawer', {
-  setChildOpen(id, open) {
-    if (open) openChildren.value.add(id)
+  setChildDepth(id, depth) {
+    if (depth > 0) openChildren.value.set(id, depth)
     else openChildren.value.delete(id)
   },
 })
 
-watch(visible, (open) => parentDrawer?.setChildOpen(drawerId, open), { immediate: true })
-onBeforeUnmount(() => parentDrawer?.setChildOpen(drawerId, false))
+watch([visible, childDepth], ([open, depth]) => parentDrawer?.setChildDepth(drawerId, open ? depth + 1 : 0), {
+  immediate: true,
+})
+onBeforeUnmount(() => parentDrawer?.setChildDepth(drawerId, 0))
 
 const modalLayer = useOptionalModalLayer()
 const drawerRef = ref<HTMLElement>()
@@ -165,11 +169,11 @@ const panelStyle = computed(() => {
   } else {
     style.height = currentResizeSize.value || props.height
   }
-  if (visible.value && openChildren.value.size > 0 && props.push !== false) {
+  if (visible.value && childDepth.value > 0 && props.push !== false) {
     const distance = typeof props.push === 'object' ? props.push.distance : 180
     const cssDistance = typeof distance === 'number' || !isNaN(Number(distance)) ? `${Number(distance)}px` : distance
-    const offset =
-      props.placement === 'right' || props.placement === 'bottom' ? `calc(-1 * ${cssDistance})` : cssDistance
+    const direction = props.placement === 'right' || props.placement === 'bottom' ? -1 : 1
+    const offset = `calc(${direction * childDepth.value} * ${cssDistance})`
     const axis = props.placement === 'left' || props.placement === 'right' ? 'X' : 'Y'
     // 使用 CSS 变量，避免内联 transform 覆盖进出场动画。
     style['--yiz-drawer-push-transform'] = `translate${axis}(${offset})`
