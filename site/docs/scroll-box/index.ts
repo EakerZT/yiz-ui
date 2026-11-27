@@ -20,6 +20,9 @@ import customThemeDemoSource from './CustomThemeDemo.vue?raw'
 import DragResizeDemo from './DragResizeDemo.vue'
 import dragResizeDemoSource from './DragResizeDemo.vue?raw'
 
+import WheelDirectionDemo from './WheelDirectionDemo.vue'
+import wheelDirectionDemoSource from './WheelDirectionDemo.vue?raw'
+
 export const demos: DemoDefinition[] = [
   { id: 'BasicDemo', titleKey: 'demo.common.basic', component: BasicDemo, source: basicDemoSource },
   { id: 'MaxHeightDemo', titleKey: 'demo.scrollBox.maxHeight', component: MaxHeightDemo, source: maxHeightDemoSource },
@@ -28,6 +31,13 @@ export const demos: DemoDefinition[] = [
     titleKey: 'demo.scrollBox.horizontalScroll',
     component: HorizontalScrollDemo,
     source: horizontalScrollDemoSource,
+  },
+  {
+    id: 'WheelDirectionDemo',
+    titleKey: 'demo.scrollBox.wheelDirection',
+    descriptionKey: 'demo.scrollBox.wheelDirectionDesc',
+    component: WheelDirectionDemo,
+    source: wheelDirectionDemoSource
   },
   { id: 'EmbedCardDemo', titleKey: 'demo.scrollBox.embedCard', component: EmbedCardDemo, source: embedCardDemoSource },
   {

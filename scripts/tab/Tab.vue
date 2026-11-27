@@ -6,9 +6,11 @@
       </div>
 
       <ScrollBox
+        ref="headerScrollRef"
         class="yiz-tab-header-scroll"
         :overflow-x="isVertical ? 'hidden' : 'auto'"
         :overflow-y="isVertical ? 'auto' : 'hidden'"
+        :wheel-direction="isVertical ? 'native' : 'horizontal'"
         auto-hide="move"
         :auto-hide-delay="600"
       >
@@ -21,22 +23,27 @@
             :class="{
               'yiz-tab-header-item-active': isActive(pane),
               'yiz-tab-header-item-disabled': pane.disabled,
-              'yiz-tab-header-item-closable': props.type === 'card' && pane.closable,
+              'yiz-tab-header-item-closable': isClosableType && pane.closable,
             }"
             role="tab"
             :id="getTabId(idx)"
             :aria-controls="getPaneId(pane.key)"
             :aria-label="pane.label"
+            :title="props.type === 'chrome' ? pane.label : undefined"
             :aria-selected="isActive(pane)"
             :aria-disabled="pane.disabled || undefined"
             :tabindex="isActive(pane) && !pane.disabled ? 0 : -1"
             @click="onTabClick(pane)"
+            @mousedown.middle.prevent
+            @auxclick.middle.prevent="onClosePane(pane)"
             @keydown="onTabKeydown($event, pane, idx)"
           >
+            <TabChromeBackground v-if="props.type === 'chrome'" :vertical="isVertical" />
+            <span v-if="props.type === 'chrome' && idx > 0" class="yiz-tab-chrome-divider" aria-hidden="true" />
             <component v-if="pane.labelSlot" :is="getLabelComp(pane.labelSlot)" />
             <span v-else class="yiz-tab-header-item-label">{{ pane.label }}</span>
             <span
-              v-if="props.type === 'card' && pane.closable"
+              v-if="isClosableType && pane.closable"
               class="yiz-tab-header-item-close"
               role="button"
               tabindex="-1"
@@ -46,7 +53,7 @@
               <Icon size="12" :icon="Dismiss16Regular" />
             </span>
           </div>
-          <div v-if="props.type !== 'card'" class="yiz-tab-header-bar" :style="barStyle" />
+          <div v-if="props.type === 'default'" class="yiz-tab-header-bar" :style="barStyle" />
         </div>
       </ScrollBox>
 
@@ -79,6 +86,7 @@ import {
 import { Dismiss16Regular } from '@vicons/fluent'
 import { Icon } from '../icon'
 import TabPaneComp from './TabPane.vue'
+import TabChromeBackground from './TabChromeBackground.vue'
 import ScrollBox from '../scroll-box/ScrollBox.vue'
 import { useLocale } from '../locale'
 
@@ -95,7 +103,11 @@ interface PaneData {
 const props = withDefaults(
   defineProps<{
     direction?: 'top' | 'bottom' | 'left' | 'right'
-    type?: 'default' | 'card'
+    /**
+     * 页签风格，chrome 支持四个方向的浏览器式曲线页签。
+     * @en Tab style; chrome supports browser-like curved tabs in all four directions.
+     */
+    type?: 'default' | 'card' | 'chrome'
     transitionType?: 'none' | 'fade' | 'slide'
     flex?: boolean
     overflow?: CSSProperties['overflow']
@@ -197,6 +209,7 @@ function onTabClick(pane: PaneData) {
 }
 
 function onClosePane(pane: PaneData) {
+  if (!isClosableType.value || !pane.closable || pane.disabled) return
   closedKeys.add(pane.key)
   emit('close', pane.key)
 }
@@ -238,7 +251,7 @@ function onTabKeydown(event: KeyboardEvent, pane: PaneData, index: number) {
     targetIndex = panes.value.findIndex((item) => !item.disabled)
   } else if (event.key === 'End') {
     targetIndex = panes.value.findLastIndex((item) => !item.disabled)
-  } else if (event.key === 'Delete' && props.type === 'card' && pane.closable) {
+  } else if (event.key === 'Delete' && isClosableType.value && pane.closable && !pane.disabled) {
     onClosePane(pane)
     event.preventDefault()
     nextTick(() => itemRefs.value[Math.min(index, panes.value.length - 1)]?.focus())
@@ -255,6 +268,8 @@ function onTabKeydown(event: KeyboardEvent, pane: PaneData, index: number) {
   event.preventDefault()
 }
 
+const isClosableType = computed(() => props.type === 'card' || props.type === 'chrome')
+
 const isVertical = computed(() => props.direction === 'left' || props.direction === 'right')
 
 function getLabelComp(slotFn: (() => any) | undefined) {
@@ -267,6 +282,7 @@ function getLabelComp(slotFn: (() => any) | undefined) {
 
 // DOM 测量 — bar 精确跟随当前激活 tab 的尺寸和位置
 const itemRefs = ref<Record<number, HTMLElement>>({})
+const headerScrollRef = ref<InstanceType<typeof ScrollBox> | null>(null)
 
 function setItemRef(el: HTMLElement | null, idx: number) {
   if (el) {
@@ -294,10 +310,29 @@ function updateBarMeasure() {
   }
 }
 
+// 只滚动页签栏，避免 scrollIntoView 连带滚动整个页面。
+function revealChromeTab() {
+  if (props.type !== 'chrome') return
+  const index = panes.value.findIndex((pane) => pane.key === active.value)
+  const item = itemRefs.value[index]
+  const viewport = headerScrollRef.value?.viewport
+  if (!item || !viewport) return
+  const start = isVertical.value ? item.offsetTop : item.offsetLeft
+  const size = isVertical.value ? item.offsetHeight : item.offsetWidth
+  const current = isVertical.value ? viewport.scrollTop : viewport.scrollLeft
+  const visibleSize = isVertical.value ? viewport.clientHeight : viewport.clientWidth
+  const offset = start < current ? start : start + size > current + visibleSize ? start + size - visibleSize : current
+  if (isVertical.value) viewport.scrollTop = offset
+  else viewport.scrollLeft = offset
+}
+
 watch(
-  [active, panes, () => props.direction],
+  [active, panes, () => props.direction, () => props.type],
   () => {
-    nextTick(updateBarMeasure)
+    nextTick(() => {
+      updateBarMeasure()
+      revealChromeTab()
+    })
   },
   { immediate: true },
 )
@@ -660,6 +695,213 @@ provide('yizTab', {
 
   > .yiz-tab-content {
     border: none;
+  }
+}
+
+// ========================= Chrome type =========================
+
+.yiz-tab-type-chrome {
+  --yiz-tab-chrome-max-width: 240px;
+  --yiz-tab-chrome-active-bg: var(--yiz-color-primary-bg);
+  --yiz-tab-chrome-hover-bg: var(--yiz-color-hover-bg);
+  --yiz-tab-chrome-divider-color: var(--yiz-color-border);
+
+  > .yiz-tab-header .yiz-tab-header-inner {
+    width: max-content;
+    min-width: 100%;
+    padding-top: 4px;
+    isolation: isolate;
+  }
+
+  > .yiz-tab-header .yiz-tab-header-item {
+    position: relative;
+    z-index: 0;
+    height: 36px;
+    min-width: 0;
+    max-width: var(--yiz-tab-chrome-max-width);
+    box-sizing: border-box;
+    padding: 0 24px;
+    margin-right: -18px;
+    font-weight: normal;
+
+    &:last-child {
+      margin-right: 0;
+    }
+
+    &:focus-visible {
+      outline: 2px solid var(--yiz-color-primary);
+      outline-offset: -9px;
+      border-radius: 12px;
+    }
+
+    &:hover:not(.yiz-tab-header-item-disabled):not(.yiz-tab-header-item-active) {
+      z-index: 2;
+
+      .yiz-tab-chrome-background {
+        color: var(--yiz-tab-chrome-hover-bg);
+      }
+    }
+
+    &.yiz-tab-header-item-active {
+      z-index: 3;
+
+      .yiz-tab-chrome-background {
+        color: var(--yiz-tab-chrome-active-bg);
+      }
+
+      .yiz-tab-header-item-close {
+        color: var(--yiz-color-primary);
+      }
+    }
+
+    &.yiz-tab-header-item-active,
+    &:hover:not(.yiz-tab-header-item-disabled):not(.yiz-tab-header-item-active) {
+      .yiz-tab-chrome-divider {
+        opacity: 0;
+      }
+
+      + .yiz-tab-header-item .yiz-tab-chrome-divider {
+        opacity: 0;
+      }
+    }
+  }
+
+  > .yiz-tab-header .yiz-tab-header-item-label {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  > .yiz-tab-header .yiz-tab-header-item-close {
+    margin-left: 16px;
+  }
+}
+
+.yiz-tab-chrome-background {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  display: grid;
+  grid-template-columns: 18px minmax(0, 1fr) 18px;
+  grid-template-rows: minmax(0, 1fr);
+  color: transparent;
+  pointer-events: none;
+  transition: color var(--yiz-motion-duration-default) var(--yiz-motion-easing-standard);
+}
+
+.yiz-tab-chrome-cap {
+  min-width: 0;
+  min-height: 0;
+  line-height: 0;
+  grid-row: 1;
+  grid-column: 1;
+  width: 100%;
+  height: 100%;
+}
+
+.yiz-tab-chrome-cap > svg {
+  display: block;
+}
+
+.yiz-tab-chrome-cap-last {
+  grid-column: 3;
+  transform: scaleX(-1);
+}
+
+.yiz-tab-chrome-middle {
+  grid-row: 1;
+  grid-column: 2;
+  background: currentColor;
+}
+
+.yiz-tab-chrome-divider {
+  position: absolute;
+  left: 8px;
+  top: calc(50% - 7px);
+  width: 1px;
+  height: 14px;
+  background: var(--yiz-tab-chrome-divider-color);
+  pointer-events: none;
+}
+
+.yiz-tab-type-chrome.yiz-tab-bottom {
+  > .yiz-tab-header .yiz-tab-header-inner {
+    padding-top: 0;
+    padding-bottom: 4px;
+  }
+
+  > .yiz-tab-header .yiz-tab-chrome-background {
+    transform: scaleY(-1);
+  }
+}
+
+.yiz-tab-type-chrome.yiz-tab-left,
+.yiz-tab-type-chrome.yiz-tab-right {
+  > .yiz-tab-header {
+    max-width: var(--yiz-tab-chrome-max-width);
+  }
+
+  > .yiz-tab-header .yiz-tab-header-inner {
+    width: auto;
+    min-width: 0;
+    min-height: 100%;
+    padding: 0 4px 0 0;
+  }
+
+  > .yiz-tab-header .yiz-tab-header-item {
+    height: auto;
+    min-height: 54px;
+    column-gap: 16px;
+    padding: 20px 16px;
+    margin-right: 0;
+    margin-bottom: -18px;
+
+    &:last-child {
+      margin-bottom: 0;
+    }
+  }
+
+  > .yiz-tab-header .yiz-tab-header-item-close {
+    margin-left: auto;
+  }
+
+  > .yiz-tab-header .yiz-tab-chrome-background {
+    grid-template-columns: 1fr;
+    grid-template-rows: 18px minmax(0, 1fr) 18px;
+  }
+
+  > .yiz-tab-header .yiz-tab-chrome-cap {
+    grid-column: 1;
+    grid-row: 1;
+  }
+
+  > .yiz-tab-header .yiz-tab-chrome-cap-last {
+    grid-row: 3;
+    transform: scaleY(-1);
+  }
+
+  > .yiz-tab-header .yiz-tab-chrome-middle {
+    grid-column: 1;
+    grid-row: 2;
+  }
+
+  > .yiz-tab-header .yiz-tab-chrome-divider {
+    top: 8px;
+    left: 12px;
+    right: 12px;
+    width: auto;
+    height: 1px;
+  }
+}
+
+.yiz-tab-type-chrome.yiz-tab-left {
+  > .yiz-tab-header .yiz-tab-header-inner {
+    padding: 0 0 0 4px;
+  }
+
+  > .yiz-tab-header .yiz-tab-chrome-background {
+    transform: scaleX(-1);
   }
 }
 

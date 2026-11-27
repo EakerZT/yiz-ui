@@ -56,6 +56,11 @@ const props = withDefaults(
     theme?: string | null
     overflowX?: 'hidden' | 'visible' | 'scroll' | 'auto'
     overflowY?: 'hidden' | 'visible' | 'scroll' | 'auto'
+    /**
+     * horizontal 在存在横向溢出时将纵向滚轮映射为横向滚动，并在边界阻止页面滚动。
+     * @en horizontal maps vertical wheel input to horizontal scrolling when overflowing, including at the edges.
+     */
+    wheelDirection?: 'native' | 'horizontal'
     zIndex?: number
   }>(),
   {
@@ -64,6 +69,7 @@ const props = withDefaults(
     theme: null,
     overflowX: 'auto',
     overflowY: 'auto',
+    wheelDirection: 'native',
     zIndex: 1,
   },
 )
@@ -427,13 +433,50 @@ function onTrackPointerDown(e: PointerEvent, dir: 'v' | 'h') {
 
 // ==================== Wheel forwarding ====================
 
+function normalizeWheelDelta(delta: number, mode: number, direction: 'v' | 'h') {
+  const vp = viewportRef.value
+  if (!vp) return 0
+  if (mode === 1) {
+    const style = getComputedStyle(vp)
+    const lineHeight = parseFloat(style.lineHeight) || parseFloat(style.fontSize) * 1.2 || 16
+    return delta * lineHeight
+  }
+  if (mode === 2) return delta * (direction === 'h' ? vp.clientWidth : vp.clientHeight)
+  return delta
+}
+
+function onHorizontalWheel(e: WheelEvent): boolean {
+  const vp = viewportRef.value
+  if (
+    !vp ||
+    props.wheelDirection !== 'horizontal' ||
+    props.overflowX === 'hidden' ||
+    props.overflowX === 'visible' ||
+    e.defaultPrevented ||
+    e.ctrlKey ||
+    !e.cancelable ||
+    e.deltaX !== 0 ||
+    e.deltaY === 0 ||
+    vp.scrollWidth <= vp.clientWidth + 1
+  ) {
+    return false
+  }
+
+  // 保留触控板原生横向输入；纯纵向输入在左右边界也阻止页面滚动。
+  e.preventDefault()
+  vp.scrollLeft += normalizeWheelDelta(e.deltaY, e.deltaMode, 'h')
+  handleAutoHideOnScroll(true)
+  return true
+}
+
 function onScrollbarWheel(e: WheelEvent, _dir: 'v' | 'h') {
   const vp = viewportRef.value
-  if (!vp) return
+  if (!vp || e.defaultPrevented || e.ctrlKey) return
+  if (onHorizontalWheel(e)) return
 
   e.preventDefault()
-  vp.scrollTop += e.deltaY
-  vp.scrollLeft += e.deltaX
+  vp.scrollTop += normalizeWheelDelta(e.deltaY, e.deltaMode, 'v')
+  vp.scrollLeft += normalizeWheelDelta(e.deltaX, e.deltaMode, 'h')
 
   handleAutoHideOnScroll(true)
 }
@@ -460,6 +503,8 @@ onMounted(() => {
   sync()
 
   if (viewportRef.value) {
+    viewportRef.value.addEventListener('wheel', onHorizontalWheel, { passive: false })
+
     // observe viewport for size changes
     resizeObserver = new ResizeObserver(() => {
       sync()
@@ -492,6 +537,7 @@ onMounted(() => {
 })
 
 onBeforeUnmount(() => {
+  viewportRef.value?.removeEventListener('wheel', onHorizontalWheel)
   resizeObserver?.disconnect()
   mutationObserver?.disconnect()
   if (mutationRafId !== null) {

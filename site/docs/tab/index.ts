@@ -24,6 +24,11 @@ import extraSlotsDemoSource from './ExtraSlotsDemo.vue?raw'
 import ReopenClosedDemo from './ReopenClosedDemo.vue'
 import reopenClosedDemoSource from './ReopenClosedDemo.vue?raw'
 
+import ChromeTypeDemo from './ChromeTypeDemo.vue'
+import chromeTypeDemoSource from './ChromeTypeDemo.vue?raw'
+import ChromeOverflowDemo from './ChromeOverflowDemo.vue'
+import chromeOverflowDemoSource from './ChromeOverflowDemo.vue?raw'
+
 export const demos: DemoDefinition[] = [
   { id: 'BasicDemo', titleKey: 'demo.common.basic', component: BasicDemo, source: basicDemoSource },
   { id: 'DisabledDemo', titleKey: 'demo.common.disabled', component: DisabledDemo, source: disabledDemoSource },
@@ -35,6 +40,20 @@ export const demos: DemoDefinition[] = [
     source: customLabelDemoSource,
   },
   { id: 'DirectionsDemo', titleKey: 'demo.tab.directions', component: DirectionsDemo, source: directionsDemoSource },
+  {
+    id: 'ChromeTypeDemo',
+    titleKey: 'demo.tab.chromeType',
+    descriptionKey: 'demo.tab.chromeTypeDesc',
+    component: ChromeTypeDemo,
+    source: chromeTypeDemoSource
+  },
+  {
+    id: 'ChromeOverflowDemo',
+    titleKey: 'demo.tab.chromeOverflow',
+    descriptionKey: 'demo.tab.chromeOverflowDesc',
+    component: ChromeOverflowDemo,
+    source: chromeOverflowDemoSource
+  },
   { id: 'CardTypeDemo', titleKey: 'demo.tab.cardType', component: CardTypeDemo, source: cardTypeDemoSource },
   {
     id: 'ReopenClosedDemo',
@@ -58,6 +77,7 @@ export const demos: DemoDefinition[] = [
   {
     id: 'OverflowTabsDemo',
     titleKey: 'demo.tab.overflowTabs',
+    descriptionKey: 'demo.tab.overflowTabsDesc',
     component: OverflowTabsDemo,
     source: overflowTabsDemoSource,
   },

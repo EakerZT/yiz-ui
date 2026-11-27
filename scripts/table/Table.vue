@@ -58,15 +58,24 @@
             @mouseleave="onCellLeave"
             >{{ col.label }}</span
           >
-          <span v-if="col.sortable" class="yiz-table-sort">
+          <span
+            v-if="col.sortable"
+            class="yiz-table-sort"
+            :style="{ transform: `rotate(${sortRotations[col.field] ?? 0}deg)` }"
+          >
             <Icon
               size="16"
               class="yiz-table-sort-icon"
+              :class="{ 'yiz-table-sort-icon-hidden': sortKey === col.field }"
+              :icon="ArrowSort16Regular"
+            />
+            <Icon
+              size="16"
+              class="yiz-table-sort-icon yiz-table-sort-icon-ordered"
               :class="{
                 'yiz-table-sort-icon-active': sortKey === col.field,
-                'yiz-table-sort-icon-desc': sortKey === col.field && sortOrder === 'desc',
               }"
-              :icon="sortKey === col.field ? ArrowSortDownLines16Regular : ArrowSort16Regular"
+              :icon="ArrowSortDownLines16Regular"
             />
           </span>
           <span
@@ -747,7 +756,25 @@ defineSlots<{
 }>()
 
 const sortKey = computed(() => sort.value?.field ?? '')
-const sortOrder = computed<TableSortOrder>(() => sort.value?.order ?? 'asc')
+const sortRotations = ref<Record<string, number>>({})
+
+watch(
+  () => [sort.value?.field, sort.value?.order] as const,
+  ([field, order], previous) => {
+    if (field === previous?.[0] && order === previous?.[1]) return
+    const changedFields = new Set([previous?.[0], field])
+    for (const changedField of changedFields) {
+      if (changedField === undefined) continue
+      const target = changedField === field && order === 'asc' ? 180 : 0
+      const current = sortRotations.value[changedField] ?? 0
+      // 累积角度，确保所有状态切换都沿顺时针方向旋转。
+      sortRotations.value[changedField] = previous
+        ? current + ((target - (current % 360) + 360) % 360 || 360)
+        : target
+    }
+  },
+  { immediate: true }
+)
 
 const sortedData = computed(() => {
   if (!sort.value || props.sortMode === 'remote') return props.data
@@ -1403,26 +1430,29 @@ onUnmounted(() => {
 }
 
 .yiz-table-sort {
-  display: inline-flex;
+  display: inline-grid;
   align-items: center;
   vertical-align: middle;
   margin-left: 4px;
   color: var(--yiz-color-text-disabled);
+  transition: transform 0.2s;
 }
 
 .yiz-table-sort-icon {
+  grid-area: 1 / 1;
   transition:
-    color 0.2s,
-    transform 0.2s;
+    opacity 0.2s,
+    color 0.2s;
+}
+
+.yiz-table-sort-icon-hidden,
+.yiz-table-sort-icon-ordered {
+  opacity: 0;
 }
 
 .yiz-table-sort-icon-active {
+  opacity: 1;
   color: var(--yiz-color-primary);
-  transform: rotate(180deg);
-}
-
-.yiz-table-sort-icon-desc {
-  transform: rotate(0deg);
 }
 
 // select

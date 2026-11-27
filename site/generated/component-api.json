@@ -4395,6 +4395,14 @@
         "default": "'auto'"
       },
       {
+        "name": "wheelDirection",
+        "type": "'native' | 'horizontal'",
+        "required": false,
+        "description": "horizontal 在存在横向溢出时将纵向滚轮映射为横向滚动，并在边界阻止页面滚动。",
+        "descriptionEn": "horizontal maps vertical wheel input to horizontal scrolling when overflowing, including at the edges.",
+        "default": "'native'"
+      },
+      {
         "name": "zIndex",
         "type": "number",
         "required": false,
@@ -5334,10 +5342,10 @@
       },
       {
         "name": "type",
-        "type": "'default' | 'card'",
+        "type": "'default' | 'card' | 'chrome'",
         "required": false,
-        "description": "",
-        "descriptionEn": "",
+        "description": "页签风格，chrome 支持四个方向的浏览器式曲线页签。",
+        "descriptionEn": "Tab style; chrome supports browser-like curved tabs in all four directions.",
         "default": "'default'"
       },
       {
