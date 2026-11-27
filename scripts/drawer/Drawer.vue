@@ -49,7 +49,7 @@
 
 <script lang="ts" setup>
 import AppTeleport from '../app/AppTeleport.vue'
-import { computed, onBeforeUnmount, onMounted, ref, useId, watch } from 'vue'
+import { computed, inject, onBeforeUnmount, onMounted, provide, ref, useId, watch } from 'vue'
 import { Dismiss16Regular } from '@vicons/fluent'
 import { Button } from '../button'
 import { Icon } from '../icon'
@@ -69,6 +69,11 @@ const props = withDefaults(
     placement?: 'left' | 'right' | 'top' | 'bottom'
     width?: string
     height?: string
+    /**
+     * 子抽屉打开时本抽屉向内平移的距离，默认 180px，false 禁用。数字及数字字符串按 px 处理，也支持 CSS 长度。
+     * @en Push this drawer inward when a child opens. Defaults to 180px; false disables it. Numbers and numeric strings use px; CSS lengths are also supported.
+     */
+    push?: boolean | { distance: string | number }
     closable?: boolean
     /**
      * 关闭按钮的位置。out 仅支持左右侧抽屉，其他方向会回退为 end。
@@ -88,6 +93,7 @@ const props = withDefaults(
     placement: 'right',
     width: '30%',
     height: '30%',
+    push: true,
     closable: true,
     closePlacement: 'end',
     mask: true,
@@ -112,6 +118,25 @@ const emit = defineEmits<{
 }>()
 
 const visible = defineModel<boolean>('show', { default: false })
+
+interface DrawerContext {
+  setChildOpen: (id: symbol, open: boolean) => void
+}
+
+const parentDrawer = inject<DrawerContext | null>('yizDrawer', null)
+const drawerId = Symbol('yizDrawer')
+const openChildren = ref(new Set<symbol>())
+
+provide<DrawerContext>('yizDrawer', {
+  setChildOpen(id, open) {
+    if (open) openChildren.value.add(id)
+    else openChildren.value.delete(id)
+  },
+})
+
+watch(visible, (open) => parentDrawer?.setChildOpen(drawerId, open), { immediate: true })
+onBeforeUnmount(() => parentDrawer?.setChildOpen(drawerId, false))
+
 const modalLayer = useOptionalModalLayer()
 const drawerRef = ref<HTMLElement>()
 const titleId = `yiz-drawer-title-${useId()}`
@@ -140,22 +165,36 @@ const panelStyle = computed(() => {
   } else {
     style.height = currentResizeSize.value || props.height
   }
+  if (visible.value && openChildren.value.size > 0 && props.push !== false) {
+    const distance = typeof props.push === 'object' ? props.push.distance : 180
+    const cssDistance = typeof distance === 'number' || !isNaN(Number(distance)) ? `${Number(distance)}px` : distance
+    const offset =
+      props.placement === 'right' || props.placement === 'bottom' ? `calc(-1 * ${cssDistance})` : cssDistance
+    const axis = props.placement === 'left' || props.placement === 'right' ? 'X' : 'Y'
+    // 使用 CSS 变量，避免内联 transform 覆盖进出场动画。
+    style['--yiz-drawer-push-transform'] = `translate${axis}(${offset})`
+  }
   return style
 })
 
 // body scroll lock
 const originalOverflow = ref('')
-watch(visible, (val) => {
-  if (val) {
-    currentZIndex.value = zIndexManager.next()
-    originalOverflow.value = document.body.style.overflow
-    document.body.style.overflow = 'hidden'
-    modalLayer.active()
-  } else {
-    document.body.style.overflow = originalOverflow.value
-    modalLayer.inactive()
-  }
-})
+watch(
+  visible,
+  (val, oldValue) => {
+    if (typeof document === 'undefined') return
+    if (val) {
+      currentZIndex.value = zIndexManager.next()
+      originalOverflow.value = document.body.style.overflow
+      document.body.style.overflow = 'hidden'
+      modalLayer.active()
+    } else if (oldValue) {
+      document.body.style.overflow = originalOverflow.value
+      modalLayer.inactive()
+    }
+  },
+  { immediate: true },
+)
 
 onBeforeUnmount(() => {
   modalLayer.inactive()
@@ -280,6 +319,8 @@ function parseSize(val: string, refSize: number): number {
   display: flex;
   flex-direction: column;
   box-shadow: var(--yiz-shadow-drawer);
+  transform: var(--yiz-drawer-push-transform, none);
+  transition: transform var(--yiz-motion-duration-slow) var(--yiz-motion-easing-standard);
 }
 
 .yiz-drawer-right {

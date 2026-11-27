@@ -43,41 +43,43 @@
           @keydown.enter.prevent="col.sortable && onSort(col)"
           @keydown.space.prevent="col.sortable && onSort(col)"
         >
-          <label
-            v-if="col.field === '__yiz_select' && selectMode === 'multi'"
-            class="yiz-table-select-cell"
-            @click.stop
-          >
-            <Checkbox v-model:checked="headerChecked" />
-          </label>
-          <span
-            v-else
-            class="yiz-table-th-label"
-            :class="{ 'yiz-table-cell-ellipsis': isOverflowTooltipOn(col) }"
-            @mouseenter="onHeaderEnter($event, col)"
-            @mouseleave="onCellLeave"
-            >{{ col.label }}</span
-          >
-          <span
-            v-if="col.sortable"
-            class="yiz-table-sort"
-            :style="{ transform: `rotate(${sortRotations[col.field] ?? 0}deg)` }"
-          >
-            <Icon
-              size="16"
-              class="yiz-table-sort-icon"
-              :class="{ 'yiz-table-sort-icon-hidden': sortKey === col.field }"
-              :icon="ArrowSort16Regular"
-            />
-            <Icon
-              size="16"
-              class="yiz-table-sort-icon yiz-table-sort-icon-ordered"
-              :class="{
-                'yiz-table-sort-icon-active': sortKey === col.field,
-              }"
-              :icon="ArrowSortDownLines16Regular"
-            />
-          </span>
+          <div class="yiz-table-cell-content" :class="{ 'yiz-table-fixed-content': col.fixed !== 'none' }">
+            <label
+              v-if="col.field === '__yiz_select' && selectMode === 'multi'"
+              class="yiz-table-select-cell"
+              @click.stop
+            >
+              <Checkbox v-model:checked="headerChecked" />
+            </label>
+            <span
+              v-else
+              class="yiz-table-th-label"
+              :class="{ 'yiz-table-cell-ellipsis': isOverflowTooltipOn(col) }"
+              @mouseenter="onHeaderEnter($event, col)"
+              @mouseleave="onCellLeave"
+              >{{ col.label }}</span
+            >
+            <span
+              v-if="col.sortable"
+              class="yiz-table-sort"
+              :style="{ transform: `rotate(${sortRotations[col.field] ?? 0}deg)` }"
+            >
+              <Icon
+                size="16"
+                class="yiz-table-sort-icon"
+                :class="{ 'yiz-table-sort-icon-hidden': sortKey === col.field }"
+                :icon="ArrowSort16Regular"
+              />
+              <Icon
+                size="16"
+                class="yiz-table-sort-icon yiz-table-sort-icon-ordered"
+                :class="{
+                  'yiz-table-sort-icon-active': sortKey === col.field,
+                }"
+                :icon="ArrowSortDownLines16Regular"
+              />
+            </span>
+          </div>
           <span
             v-if="resize && col.field !== '__yiz_select' && col.field !== '__yiz_row_no' && col.field !== '__yiz_gap'"
             class="yiz-table-resize-handle"
@@ -146,41 +148,43 @@
               ]"
               :style="[{ textAlign: col.align || 'left' }, getBodyCellStyle(row, idx, col), getCellLayoutStyle(col)]"
             >
-              <template v-if="col.field === '__yiz_select'">
-                <label class="yiz-table-select-cell" @click.stop>
-                  <Radio
-                    v-if="selectMode === 'single'"
-                    v-model="selected"
-                    :value="getRowKey(row, idx)"
-                    :disabled="isRowDisabled(row, idx)"
+              <div class="yiz-table-cell-content" :class="{ 'yiz-table-fixed-content': col.fixed !== 'none' }">
+                <template v-if="col.field === '__yiz_select'">
+                  <label class="yiz-table-select-cell" @click.stop>
+                    <Radio
+                      v-if="selectMode === 'single'"
+                      v-model="selected"
+                      :value="getRowKey(row, idx)"
+                      :disabled="isRowDisabled(row, idx)"
+                    />
+                    <Checkbox
+                      v-else
+                      :checked="isSelected(row, idx)"
+                      :disabled="isRowDisabled(row, idx)"
+                      @update:checked="toggleSelect(row, idx)"
+                    />
+                  </label>
+                </template>
+                <template v-else-if="col.field === '__yiz_row_no'">
+                  {{ idx + 1 }}
+                </template>
+                <template v-else>
+                  <CellRenderer
+                    v-if="col.renderFn"
+                    :render-fn="col.renderFn"
+                    :value="row[col.field]"
+                    :row="row"
+                    :index="idx"
                   />
-                  <Checkbox
+                  <span
                     v-else
-                    :checked="isSelected(row, idx)"
-                    :disabled="isRowDisabled(row, idx)"
-                    @update:checked="toggleSelect(row, idx)"
-                  />
-                </label>
-              </template>
-              <template v-else-if="col.field === '__yiz_row_no'">
-                {{ idx + 1 }}
-              </template>
-              <template v-else>
-                <CellRenderer
-                  v-if="col.renderFn"
-                  :render-fn="col.renderFn"
-                  :value="row[col.field]"
-                  :row="row"
-                  :index="idx"
-                />
-                <span
-                  v-else
-                  :class="{ 'yiz-table-cell-ellipsis': isOverflowTooltipOn(col) }"
-                  @mouseenter="onCellEnter($event, col)"
-                  @mouseleave="onCellLeave"
-                  >{{ col.formatter ? col.formatter(row[col.field], row, idx) : row[col.field] }}</span
-                >
-              </template>
+                    :class="{ 'yiz-table-cell-ellipsis': isOverflowTooltipOn(col) }"
+                    @mouseenter="onCellEnter($event, col)"
+                    @mouseleave="onCellLeave"
+                    >{{ col.formatter ? col.formatter(row[col.field], row, idx) : row[col.field] }}</span
+                  >
+                </template>
+              </div>
             </div>
           </div>
         </div>
@@ -217,15 +221,17 @@
             }"
             :style="[{ textAlign: col.align || 'left' }, getCellLayoutStyle(col)]"
           >
-            <slot
-              name="footer-cell"
-              :footer-row="footerRow"
-              :row-index="rowIndex"
-              :column="col"
-              :value="footerRow.cells[col.field]"
-            >
-              <FooterCellRenderer :value="footerRow.cells[col.field]" />
-            </slot>
+            <div class="yiz-table-cell-content" :class="{ 'yiz-table-fixed-content': col.fixed !== 'none' }">
+              <slot
+                name="footer-cell"
+                :footer-row="footerRow"
+                :row-index="rowIndex"
+                :column="col"
+                :value="footerRow.cells[col.field]"
+              >
+                <FooterCellRenderer :value="footerRow.cells[col.field]" />
+              </slot>
+            </div>
           </div>
         </div>
       </div>
@@ -1505,6 +1511,13 @@ onUnmounted(() => {
 .yiz-table-footer-cell.yiz-table-gap-col {
   background: var(--yiz-color-bg-subtle);
   border-bottom: 1px solid var(--yiz-color-border, #d9d9d9) !important;
+}
+
+// 固定列只裁剪内部内容，保留外层 sticky、阴影和列宽拖拽手柄
+.yiz-table-fixed-content {
+  min-width: 0;
+  max-width: 100%;
+  overflow: hidden;
 }
 
 // fixed columns
