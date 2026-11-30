@@ -2,7 +2,7 @@
   <div
     ref="tableWrapperRef"
     class="yiz-table-wrapper"
-    :class="vClass"
+    :class="[vClass, { 'yiz-table-dragging': draggingField }]"
     role="table"
     :aria-busy="loading"
     v-bind="$attrs"
@@ -18,12 +18,16 @@
           v-for="col in renderedColumns"
           :key="col.field"
           role="columnheader"
+          :data-column-field="col.field"
           class="yiz-table-th"
           :class="[
             {
               'yiz-table-gap-col': col.field === '__yiz_gap',
               'yiz-table-sortable': col.sortable,
               'yiz-table-resizing': resizing === col.field,
+              'yiz-table-drag-origin': draggingField === col.field,
+              'yiz-table-drop-left': dragTarget?.field === col.field && dragTarget.side === 'left',
+              'yiz-table-drop-right': dragTarget?.field === col.field && dragTarget.side === 'right',
               'yiz-table-fixed': col.fixed !== 'none',
               'yiz-table-fixed-left': col.fixed === 'left',
               'yiz-table-fixed-right': col.fixed === 'right',
@@ -40,10 +44,31 @@
           :tabindex="col.sortable ? 0 : undefined"
           :aria-sort="getAriaSort(col)"
           @click="col.sortable && onSort(col)"
-          @keydown.enter.prevent="col.sortable && onSort(col)"
-          @keydown.space.prevent="col.sortable && onSort(col)"
+          @keydown.enter.self.prevent="col.sortable && onSort(col)"
+          @keydown.space.self.prevent="col.sortable && onSort(col)"
+          @dragover="onColumnDragOver($event, col)"
+          @drop="onColumnDrop($event, col)"
         >
-          <div class="yiz-table-cell-content" :class="{ 'yiz-table-fixed-content': col.fixed !== 'none' }">
+          <div
+            class="yiz-table-cell-content yiz-table-header-content"
+            :class="{ 'yiz-table-fixed-content': col.fixed !== 'none' }"
+            :style="{ justifyContent: col.align === 'right' ? 'flex-end' : col.align === 'center' ? 'center' : 'flex-start' }"
+          >
+            <button
+              v-if="canDragColumn(col)"
+              type="button"
+              class="yiz-table-drag-handle"
+              draggable="true"
+              :aria-label="t('table.reorderColumn', { label: col.label })"
+              :title="t('table.reorderColumn', { label: col.label })"
+              @click.stop
+              @mousedown.stop
+              @keydown="onColumnHandleKeydown($event, col)"
+              @dragstart.stop="onColumnDragStart($event, col)"
+              @dragend.stop="clearColumnDrag"
+            >
+              <Icon :icon="ReOrderDotsVertical16Regular" size="16" />
+            </button>
             <label
               v-if="col.field === '__yiz_select' && selectMode === 'multi'"
               class="yiz-table-select-cell"
@@ -129,6 +154,7 @@
               v-for="col in renderedColumns"
               :key="col.field"
               role="cell"
+              :data-column-field="col.field"
               class="yiz-table-td"
               :class="[
                 {
@@ -206,6 +232,7 @@
             v-for="col in renderedColumns"
             :key="col.field"
             role="cell"
+            :data-column-field="col.field"
             class="yiz-table-td yiz-table-footer-cell"
             :class="{
               'yiz-table-gap-col': col.field === '__yiz_gap',
@@ -292,7 +319,7 @@ import {
   type CSSProperties,
   type VNodeChild,
 } from 'vue'
-import { ArrowSort16Regular, ArrowSortDownLines16Regular } from '@vicons/fluent'
+import { ArrowSort16Regular, ArrowSortDownLines16Regular, ReOrderDotsVertical16Regular } from '@vicons/fluent'
 import TableColumnComp from './TableColumn.vue'
 import CellRenderer from './CellRenderer.vue'
 import Checkbox from '../checkbox/Checkbox.vue'
@@ -401,6 +428,11 @@ const FooterCellRenderer = defineComponent({
 const slots = useSlots()
 
 const selected = defineModel<any>('selected')
+/**
+ * 业务列的 field 顺序；未列出的列按声明顺序追加，固定列仍按固定区域分组。
+ * @en Business column fields in display order. Unlisted columns follow declaration order; fixed regions are preserved.
+ */
+const columnOrder = defineModel<string[]>('columnOrder', { default: () => [] })
 const sort = defineModel<TableSortState | null>('sort', { default: null })
 
 const props = withDefaults(
@@ -409,6 +441,11 @@ const props = withDefaults(
     bordered?: boolean
     stripe?: boolean
     size?: 'small' | 'default' | 'large'
+    /**
+     * 允许通过表头手柄拖动非固定业务列，或聚焦手柄后用左右方向键移动。
+     * @en Reorder non-fixed columns using header handles or the left/right arrow keys.
+     */
+    columnDraggable?: boolean
     resize?: boolean
     no?: boolean
     selectMode?: 'none' | 'single' | 'multi'
@@ -444,6 +481,7 @@ const props = withDefaults(
     data: () => [],
     bordered: false,
     stripe: false,
+    columnDraggable: false,
     resize: false,
     no: false,
     selectMode: 'none',
@@ -545,6 +583,20 @@ const columns = computed(() => {
   return cols
 })
 
+// 只保存 field 顺序，slot 中的标题、样式和渲染函数仍使用最新声明。
+const orderedColumns = computed(() => {
+  const remaining = new Map(columns.value.map((col) => [col.field, col]))
+  const result: TableColumn[] = []
+  for (const field of columnOrder.value) {
+    const col = remaining.get(field)
+    if (col) {
+      result.push(col)
+      remaining.delete(field)
+    }
+  }
+  return result.concat([...remaining.values()])
+})
+
 const displayColumns = computed<TableColumn[]>(() => {
   const result: TableColumn[] = []
   if (props.selectMode !== 'none') {
@@ -558,7 +610,7 @@ const displayColumns = computed<TableColumn[]>(() => {
   const normal: TableColumn[] = []
   const rightFixed: TableColumn[] = []
 
-  for (const col of columns.value) {
+  for (const col of orderedColumns.value) {
     if (col.fixed === 'left') leftFixed.push(col)
     else if (col.fixed === 'right') rightFixed.push(col)
     else normal.push(col)
@@ -748,6 +800,11 @@ const emit = defineEmits<{
   select: [selected: Record<string, any> | Record<string, any>[] | null]
   'row-dblclick': [row: Record<string, any>, index: number, event: MouseEvent]
   'sort-change': [sort: TableSortState | null]
+  /**
+   * 用户拖动或键盘移动后发出完整业务列顺序，不包含选择、行号和占位列。
+   * @en Emitted after a user reorders columns, with all business fields, excluding utility columns.
+   */
+  'column-order-change': [order: string[]]
 }>()
 
 function onRowDblclick(row: Record<string, any>, index: number, event: MouseEvent) {
@@ -1172,6 +1229,142 @@ function onResizeEnd() {
   }
 }
 
+// 列拖动只在有效 drop 时提交，Escape 或在表格外释放均保留原顺序。
+const draggingField = ref<string | null>(null)
+const dragTarget = ref<{ field: string; side: 'left' | 'right' } | null>(null)
+const columnAnimations = new Set<Animation>()
+let columnMoveVersion = 0
+
+function canDragColumn(col: TableColumn) {
+  return (
+    props.columnDraggable &&
+    !props.loading &&
+    !resizing.value &&
+    col.fixed === 'none' &&
+    columns.value.some((item) => item.field === col.field)
+  )
+}
+
+function cancelColumnAnimations() {
+  columnAnimations.forEach((animation) => animation.cancel())
+  columnAnimations.clear()
+}
+
+function clearColumnDrag() {
+  draggingField.value = null
+  dragTarget.value = null
+}
+
+function onColumnDragStart(event: DragEvent, col: TableColumn) {
+  if (!canDragColumn(col) || !event.dataTransfer) {
+    event.preventDefault()
+    return
+  }
+  cancelColumnAnimations()
+  draggingField.value = col.field
+  tipVisible.value = false
+  event.dataTransfer.effectAllowed = 'move'
+  event.dataTransfer.setData('text/plain', col.field)
+  const header = (event.currentTarget as HTMLElement).closest('.yiz-table-th')
+  if (header) event.dataTransfer.setDragImage(header, 12, 12)
+}
+
+function onColumnDragOver(event: DragEvent, col: TableColumn) {
+  if (!draggingField.value || !canDragColumn(col) || col.field === draggingField.value) {
+    dragTarget.value = null
+    return
+  }
+  event.preventDefault()
+  if (event.dataTransfer) event.dataTransfer.dropEffect = 'move'
+  const rect = (event.currentTarget as HTMLElement).getBoundingClientRect()
+  dragTarget.value = { field: col.field, side: event.clientX < rect.left + rect.width / 2 ? 'left' : 'right' }
+  const viewport = bodyScrollBoxRef.value?.viewport
+  const wrapper = tableWrapperRef.value
+  if (viewport && wrapper) {
+    const bounds = wrapper.getBoundingClientRect()
+    const left =
+      bounds.left +
+      displayColumns.value
+        .filter((item) => item.fixed === 'left')
+        .reduce((sum, item) => sum + (parseFloat(colWidth(item)) || 0), 0)
+    const right =
+      bounds.right -
+      displayColumns.value
+        .filter((item) => item.fixed === 'right')
+        .reduce((sum, item) => sum + (parseFloat(colWidth(item)) || 0), 0)
+    if (event.clientX < left + 28) viewport.scrollLeft -= 16
+    else if (event.clientX > right - 28) viewport.scrollLeft += 16
+  }
+}
+
+function onColumnDrop(event: DragEvent, col: TableColumn) {
+  const source = draggingField.value
+  const target = dragTarget.value
+  if (!source || !target || target.field !== col.field || !canDragColumn(col)) return
+  event.preventDefault()
+  event.stopPropagation()
+  clearColumnDrag()
+  void moveColumn(source, target.field, target.side)
+}
+
+async function moveColumn(source: string, target: string, side: 'left' | 'right') {
+  const from = displayColumns.value.find((col) => col.field === source)
+  const to = displayColumns.value.find((col) => col.field === target)
+  if (!from || !to || source === target || !canDragColumn(from) || !canDragColumn(to)) return
+  const order = displayColumns.value
+    .filter((col) => columns.value.some((item) => item.field === col.field))
+    .map((col) => col.field)
+  const nextOrder = order.filter((field) => field !== source)
+  nextOrder.splice(nextOrder.indexOf(target) + (side === 'right' ? 1 : 0), 0, source)
+  if (nextOrder.every((field, index) => field === order[index])) return
+
+  const version = ++columnMoveVersion
+  cancelColumnAnimations()
+  const wrapper = tableWrapperRef.value
+  const cells = wrapper
+    ? Array.from(wrapper.querySelectorAll<HTMLElement>('[data-column-field]')).filter(
+        (cell) => cell.dataset.columnField && order.includes(cell.dataset.columnField),
+      )
+    : []
+  const oldPositions = new Map(cells.map((cell) => [cell, cell.getBoundingClientRect().left]))
+  columnOrder.value = nextOrder
+  emit('column-order-change', [...nextOrder])
+  await nextTick()
+  if (version !== columnMoveVersion || !wrapper?.isConnected) return
+  if (!window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    // 显式关键帧，无需等待 CSS 初始 transform 被浏览器绘制。
+    for (const [cell, oldLeft] of oldPositions) {
+      if (!cell.isConnected || !cell.animate) continue
+      const offset = oldLeft - cell.getBoundingClientRect().left
+      if (Math.abs(offset) < 0.5) continue
+      const animation = cell.animate([{ transform: `translateX(${offset}px)` }, { transform: 'translateX(0)' }], {
+        duration: 240,
+        easing: 'cubic-bezier(0.2, 0, 0, 1)',
+      })
+      columnAnimations.add(animation)
+      const cleanup = () => columnAnimations.delete(animation)
+      animation.onfinish = cleanup
+      animation.oncancel = cleanup
+    }
+  }
+  onBodyScroll()
+}
+
+function onColumnHandleKeydown(event: KeyboardEvent, col: TableColumn) {
+  if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return
+  event.preventDefault()
+  event.stopPropagation()
+  const movable = displayColumns.value.filter(canDragColumn)
+  const direction = event.key === 'ArrowLeft' ? -1 : 1
+  const target = movable[movable.findIndex((item) => item.field === col.field) + direction]
+  if (target) void moveColumn(col.field, target.field, direction < 0 ? 'left' : 'right')
+}
+
+watch(
+  () => [props.columnDraggable, props.loading, columns.value.map((col) => `${col.field}:${col.fixed}`).join('|')],
+  () => clearColumnDrag(),
+)
+
 // 单元格溢出 tooltip：单例共享浮层，Teleport 到 body
 const tooltipRef = ref<HTMLDivElement>()
 const tipVisible = ref(false)
@@ -1270,6 +1463,9 @@ function onWindowResizeTip() {
 }
 
 onUnmounted(() => {
+  columnMoveVersion++
+  cancelColumnAnimations()
+  clearColumnDrag()
   wrapperResizeObserver?.disconnect()
   bodyContentResizeObserver?.disconnect()
   if (bodyContentShortRafId !== null) {
@@ -1320,8 +1516,9 @@ onUnmounted(() => {
   min-height: 0;
 }
 
-.yiz-table-bordered .yiz-table-body-scrollbox {
-  border-bottom: 1px solid var(--yiz-color-border, #d9d9d9);
+// Footer 与滚动区之间是内部分隔线，外框统一由 Table 绘制。
+.yiz-table-bordered .yiz-table-footer-wrapper {
+  border-top: 1px solid var(--yiz-color-border, #d9d9d9);
 }
 
 .yiz-table-header,
@@ -1374,8 +1571,8 @@ onUnmounted(() => {
 
 // bordered
 .yiz-table-bordered {
+  box-sizing: border-box;
   border: 1px solid var(--yiz-color-border, #d9d9d9);
-  border-bottom: none;
 }
 
 .yiz-table-bordered .yiz-table-th,
@@ -1516,6 +1713,11 @@ onUnmounted(() => {
   border-bottom: 1px solid var(--yiz-color-border, #d9d9d9) !important;
 }
 
+// 最后一行 Footer 由外框收口，包含占位列，避免重复绘制底边。
+.yiz-table-bordered .yiz-table-footer-row:last-child .yiz-table-footer-cell {
+  border-bottom: none !important;
+}
+
 // 内边距放在内容容器内，使固定列按整列（边框以内）裁剪，而不是按扣除内边距后的内容区裁剪
 .yiz-table-cell-content {
   box-sizing: border-box;
@@ -1631,10 +1833,17 @@ onUnmounted(() => {
   text-overflow: ellipsis;
 }
 
-.yiz-table-sortable .yiz-table-th-label.yiz-table-cell-ellipsis {
-  display: inline-block;
-  max-width: calc(100% - 20px);
-  vertical-align: middle;
+.yiz-table-header-content {
+  display: flex;
+  align-items: center;
+
+  .yiz-table-th-label {
+    min-width: 0;
+  }
+
+  .yiz-table-sort {
+    flex-shrink: 0;
+  }
 }
 
 // cell overflow tooltip
@@ -1690,5 +1899,63 @@ onUnmounted(() => {
 .yiz-table-cell-tooltip-fade-enter-from,
 .yiz-table-cell-tooltip-fade-leave-to {
   opacity: 0;
+}
+
+.yiz-table-drag-handle {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 20px;
+  padding: 0;
+  margin-right: 4px;
+  border: 0;
+  border-radius: 3px;
+  background: transparent;
+  color: var(--yiz-color-text-secondary);
+  opacity: 0.5;
+  cursor: grab;
+
+  &:hover,
+  &:focus-visible {
+    opacity: 1;
+    color: var(--yiz-color-primary);
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--yiz-color-primary);
+    outline-offset: 2px;
+  }
+
+  &:active {
+    cursor: grabbing;
+  }
+}
+
+.yiz-table-dragging .yiz-table-drag-handle {
+  cursor: grabbing;
+}
+
+.yiz-table-drag-origin .yiz-table-cell-content {
+  opacity: 0.45;
+}
+
+.yiz-table-th.yiz-table-drop-left::after,
+.yiz-table-th.yiz-table-drop-right::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 2px;
+  background: var(--yiz-color-primary);
+  pointer-events: none;
+  z-index: 5;
+}
+
+.yiz-table-th.yiz-table-drop-left::after {
+  left: 0;
+}
+
+.yiz-table-th.yiz-table-drop-right::after {
+  right: 0;
 }
 </style>

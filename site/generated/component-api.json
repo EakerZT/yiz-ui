@@ -5462,6 +5462,14 @@
         "descriptionEn": ""
       },
       {
+        "name": "columnDraggable",
+        "type": "boolean",
+        "required": false,
+        "description": "允许通过表头手柄拖动非固定业务列，或聚焦手柄后用左右方向键移动。",
+        "descriptionEn": "Reorder non-fixed columns using header handles or the left/right arrow keys.",
+        "default": "false"
+      },
+      {
         "name": "resize",
         "type": "boolean",
         "required": false,
@@ -5582,6 +5590,14 @@
         "descriptionEn": ""
       },
       {
+        "name": "v-model:columnOrder",
+        "type": "string[]",
+        "required": false,
+        "default": "() => []",
+        "description": "业务列的 field 顺序；未列出的列按声明顺序追加，固定列仍按固定区域分组。",
+        "descriptionEn": "Business column fields in display order. Unlisted columns follow declaration order; fixed regions are preserved."
+      },
+      {
         "name": "v-model:sort",
         "type": "TableSortState | null",
         "required": false,
@@ -5608,6 +5624,12 @@
         "type": "[sort: TableSortState | null]",
         "description": "",
         "descriptionEn": ""
+      },
+      {
+        "name": "column-order-change",
+        "type": "[order: string[]]",
+        "description": "用户拖动或键盘移动后发出完整业务列顺序，不包含选择、行号和占位列。",
+        "descriptionEn": "Emitted after a user reorders columns, with all business fields, excluding utility columns."
       }
     ],
     "slots": [

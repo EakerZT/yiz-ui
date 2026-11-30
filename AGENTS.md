@@ -7,7 +7,8 @@
 
 ## Environment & Encoding
 
-- Use PowerShell 7 (`pwsh`) for shell commands. If `pwsh` is unavailable, state the fallback before using the active PowerShell host.
+- On Windows, use PowerShell 7 (`pwsh`) for shell commands. If `pwsh` is unavailable, state the fallback before using the active PowerShell host.
+- On macOS and Linux, use the environment's default shell (e.g. `zsh` or `bash`); `pwsh` is not required.
 - Always read/write files as UTF-8 without BOM. Never use GBK or ANSI.
 - If Chinese appears garbled in terminal output, treat it as an encoding/display issue first; do not rewrite garbled Chinese text in files.
 - Preserve existing Chinese characters and punctuation unless the task explicitly asks for copy changes.

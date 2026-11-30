@@ -17,6 +17,8 @@ import LoadingDemo from './LoadingDemo.vue'
 import loadingDemoSource from './LoadingDemo.vue?raw'
 import CustomLoadingDemo from './CustomLoadingDemo.vue'
 import customLoadingDemoSource from './CustomLoadingDemo.vue?raw'
+import ColumnDragDemo from './ColumnDragDemo.vue'
+import columnDragDemoSource from './ColumnDragDemo.vue?raw'
 import ColumnResizeDemo from './ColumnResizeDemo.vue'
 import columnResizeDemoSource from './ColumnResizeDemo.vue?raw'
 import EmptyDataDemo from './EmptyDataDemo.vue'
@@ -75,6 +77,12 @@ export const demos: DemoDefinition[] = [
     titleKey: 'demo.table.customLoading',
     component: CustomLoadingDemo,
     source: customLoadingDemoSource,
+  },
+  {
+    id: 'ColumnDragDemo',
+    titleKey: 'demo.table.columnDrag',
+    component: ColumnDragDemo,
+    source: columnDragDemoSource,
   },
   {
     id: 'ColumnResizeDemo',

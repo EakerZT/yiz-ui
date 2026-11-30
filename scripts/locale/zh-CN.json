@@ -71,6 +71,7 @@
   "select.placeholder": "请选择",
   "select.searchPlaceholder": "输入关键词筛选",
   "select.moreSelected": "另有 {count} 项已选择",
+  "table.reorderColumn": "拖动调整{label}列顺序，也可使用左右方向键",
   "table.width": "宽度",
   "timePicker.placeholder": "请选择时间",
   "timePicker.hour": "时",

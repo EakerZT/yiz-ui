@@ -1169,6 +1169,9 @@ const zhCN: LangMessages = {
   'demo.table.toggleLoading': '切换加载状态',
   'demo.table.customLoading': '自定义加载样式',
   'demo.table.customLoadingText': '正在获取表格数据',
+  'demo.table.columnDrag': '列拖动排序',
+  'demo.table.columnDragDesc':
+    '拖动六点手柄调整列顺序，或聚焦手柄后按左右方向键。固定列保持原位，表头、数据和 Footer 同步移动。',
   'demo.table.columnResize': '列宽拖动',
   'demo.table.emptyData': '空数据',
   'demo.table.showRowNumber': '显示序号',
@@ -2517,6 +2520,9 @@ const enUS: LangMessages = {
   'demo.table.toggleLoading': 'Toggle loading',
   'demo.table.customLoading': 'Custom loading style',
   'demo.table.customLoadingText': 'Fetching table data',
+  'demo.table.columnDrag': 'Reorder columns',
+  'demo.table.columnDragDesc':
+    'Drag the dot handles or focus a handle and press the left/right arrow keys. Fixed columns stay in place; headers, cells and footers move together.',
   'demo.table.columnResize': 'Resizable columns',
   'demo.table.emptyData': 'Empty data',
   'demo.table.showRowNumber': 'Show row number',

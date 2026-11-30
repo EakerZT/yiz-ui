@@ -71,6 +71,7 @@
   "select.placeholder": "Select",
   "select.searchPlaceholder": "Enter keywords to filter",
   "select.moreSelected": "{count} more selected",
+  "table.reorderColumn": "Drag to reorder {label}, or use the left/right arrow keys",
   "table.width": "Width",
   "timePicker.placeholder": "Select time",
   "timePicker.hour": "Hour",
